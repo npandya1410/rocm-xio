@@ -37,7 +37,7 @@ SKIP_GPU="${SKIP_GPU:-0}"
 
 # --------------------------------------------------------------
 # Build BEFORE loading amdgpu — amdgpu reload can corrupt amdclang++.
-if lsmod | grep -q '^amdgpu'; then
+if grep -q '^amdgpu ' /proc/modules; then
     banner "Unloading amdgpu before build (will reload via amdgpu-probe after)"
     sudo modprobe -r ionic_rdma 2>/dev/null || true
     sudo modprobe -r ionic 2>/dev/null || true

@@ -177,7 +177,7 @@ load_kernel_module() {
     make -C "${SRC_DIR}/kernel/rocm-xio"
     sudo rmmod rocm_xio 2>/dev/null || true
     sudo insmod "${SRC_DIR}/kernel/rocm-xio/rocm-xio.ko"
-    lsmod | grep -q rocm_xio || {
+    grep -q '^rocm_xio ' /proc/modules || {
         echo "ERROR: rocm-xio module did not load" >&2
         sudo dmesg | tail -50 >&2
         return 1

@@ -39,7 +39,7 @@ VENDOR="${VENDOR:-ionic}"
 # Unload amdgpu first if the provisioning step loaded it, then build, then
 # reload via amdgpu-probe with the correct emu_mode=1 parameters.
 # --------------------------------------------------------------
-if lsmod | grep -q '^amdgpu'; then
+if grep -q '^amdgpu ' /proc/modules; then
     banner "Unloading amdgpu before build (will reload via amdgpu-probe after)"
     # Unload all modules that depend on amdgpu so rmmod amdgpu can succeed.
     # The provisioning step may have loaded ionic/ionic_rdma which hold KFD.
