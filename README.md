@@ -3,7 +3,7 @@
 [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/ROCm/rocm-xio/blob/main/LICENSE.md)
 [![Build](https://github.com/ROCm/rocm-xio/actions/workflows/build-check.yml/badge.svg)](https://github.com/ROCm/rocm-xio/actions/workflows/build-check.yml)
 [![Docs](https://github.com/ROCm/rocm-xio/actions/workflows/docs-check.yml/badge.svg)](https://github.com/ROCm/rocm-xio/actions/workflows/docs-check.yml)
-[![Test](https://github.com/ROCm/rocm-xio/actions/workflows/test-emulate.yml/badge.svg)](https://github.com/ROCm/rocm-xio/actions/workflows/test-emulate.yml)
+[![Test](https://github.com/ROCm/rocm-xio/actions/workflows/ctest-no-hardware.yml/badge.svg)](https://github.com/ROCm/rocm-xio/actions/workflows/ctest-no-hardware.yml)
 [![Spelling](https://github.com/ROCm/rocm-xio/actions/workflows/spell-check.yml/badge.svg)](https://github.com/ROCm/rocm-xio/actions/workflows/spell-check.yml)
 
 [![VM NVMe](https://github.com/ROCm/rocm-xio/actions/workflows/test-vm-nvme.yml/badge.svg)](https://github.com/ROCm/rocm-xio/actions/workflows/test-vm-nvme.yml)

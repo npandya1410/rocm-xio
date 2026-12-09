@@ -33,13 +33,13 @@ on:
         default: '20'
 
 permissions:
-  contents: write    # needed to commit result files
-  pages: write       # needed to deploy to GitHub Pages
-  id-token: write    # needed for OIDC Pages deployment
+  contents: read
 
 jobs:
   benchmark:
     name: Run fio engine benchmarks
+    permissions:
+      contents: write    # needed to commit result files
     runs-on: [self-hosted, gpu, nvme]   # label set on the reference runner
 
     env:
@@ -52,7 +52,7 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v5.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -73,7 +73,7 @@ jobs:
       # ── Build fio + engine ─────────────────────────────────────────────
       - name: Clone fio
         run: |
-          git clone --depth 1 https://github.com/axboe/fio.git build/fio-src
+          git clone --depth 1 --branch fio-3.43 https://github.com/axboe/fio.git build/fio-src
           cd build/fio-src
           git apply $GITHUB_WORKSPACE/docker/rocm-xio-engine/0001-rocm-xio-engine.patch
           ./configure --prefix=$GITHUB_WORKSPACE/build/fio
@@ -286,13 +286,17 @@ jobs:
     name: Deploy docs to GitHub Pages
     needs: benchmark
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write       # needed to deploy to GitHub Pages
+      id-token: write    # needed for OIDC Pages deployment
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Check out code (with result commit)
-        uses: actions/checkout@v5.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main   # pick up the result commit just pushed
 
@@ -311,10 +315,10 @@ jobs:
           cmake --build build-docs --target sphinx-html
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: build-docs/docs/html
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
