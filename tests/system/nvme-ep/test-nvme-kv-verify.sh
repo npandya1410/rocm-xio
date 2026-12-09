@@ -82,9 +82,8 @@ done
 
 # ---- phase 2: retrieve in reverse order and verify data -----------------
 #
-# Server-side cross-check (kvdev_mem_get_entry) runs on the host, not here,
-# because the guest has no Docker. In CI it is a separate workflow step; for
-# local runs use scripts/test/spdk-kv-check.sh from the host after this test.
+# Each retrieve below is compared byte for byte against the pattern stored
+# under that key.
 
 echo "KV verify: retrieving keys in reverse order and verifying data"
 for i in $(seq $(( ${#KEYS[@]} - 1 )) -1 0); do

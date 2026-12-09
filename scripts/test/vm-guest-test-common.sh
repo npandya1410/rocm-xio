@@ -11,6 +11,8 @@
 # Functions provided:
 #   banner MESSAGE         Print a visible section header.
 #   gpu_bringup            Load amdgpu and wait for a KFD agent.
+#   nvme_ctrl_matching F P Print the first /dev/nvmeN whose sysfs attribute
+#                          F (serial, model) contains P.
 #   find_rocm              Set ROCM_PATH and update PATH.
 #   build_xio_tester       cmake configure + build xio-tester.
 #   load_kernel_module     Install udev rules and insmod rocm-xio.ko.
@@ -26,6 +28,20 @@ banner() {
     echo "=== $* ==="
 }
 
+# A qemu-tool xio guest has several NVMe controllers (QEMU's own drive, the
+# SPDK KV controller), and their /dev/nvmeN order is not fixed.
+nvme_ctrl_matching() {
+    local field="$1" pattern="$2" ctrl
+    for ctrl in /sys/class/nvme/nvme[0-9]*; do
+        [ -r "${ctrl}/${field}" ] || continue
+        if grep -q -- "${pattern}" "${ctrl}/${field}"; then
+            echo "/dev/$(basename "${ctrl}")"
+            return 0
+        fi
+    done
+    return 1
+}
+
 gpu_bringup() {
     if [ "${SKIP_GPU}" = "1" ]; then
         banner "GPU bring-up skipped (SKIP_GPU=1)"
@@ -36,8 +52,14 @@ gpu_bringup() {
     # posix_memalign instead of hipHostMalloc (which triggers WARN_ON).
     export ROCXIO_ROCJITSU=1
 
-    banner "Loading amdgpu against the rocjitsu emulated device"
-    sudo /usr/local/bin/amdgpu-probe
+    # qemu-tool-action's gpu input may already have staged the firmware and
+    # loaded amdgpu; probing again would reload it under a live KFD.
+    if [ -d /sys/class/kfd/kfd/topology/nodes/1 ]; then
+        banner "amdgpu already bound to the rocjitsu emulated device"
+    else
+        banner "Loading amdgpu against the rocjitsu emulated device"
+        sudo /usr/local/bin/amdgpu-probe
+    fi
 
     banner "Waiting for a KFD agent to appear"
     for _ in $(seq 1 60); do

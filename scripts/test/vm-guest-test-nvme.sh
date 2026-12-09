@@ -10,15 +10,16 @@
 # (--nvme 1). Run this in the guest, not on the host.
 #
 # Exercises the nvme-ep LBA path end to end. The NVMe controller is
-# QEMU's built-in emulation; the guest sees it as /dev/nvme0n1 and the
-# GPU kernel writes doorbells directly via BAR0 mmap — no
-# pci-mmio-bridge required.
+# QEMU's built-in emulation, found by its model string since the guest
+# may also have SPDK's controller. The GPU kernel writes doorbells
+# directly via BAR0 mmap.
 #
 # Environment variables:
 #   SRC_DIR            rocm-xio source tree (default: ~/rocm-xio)
 #   BUILD_DIR          Build directory (default: $SRC_DIR/build)
 #   OFFLOAD_ARCH       GPU arch to compile for (default: gfx1250)
-#   ROCXIO_NVME_DEVICE NVMe block device path (default: /dev/nvme0n1)
+#   ROCXIO_NVME_DEVICE NVMe block device path (default: namespace 1 of
+#                      the controller whose model contains "QEMU NVMe")
 #   CTEST_LABEL        ctest label regex (default: nvme)
 #   SKIP_GPU           Set to 1 to skip GPU bring-up and GPU tests
 
@@ -29,10 +30,14 @@ BUILD_DIR="${BUILD_DIR:-${SRC_DIR}/build}"
 OFFLOAD_ARCH="${OFFLOAD_ARCH:-gfx1250}"
 CTEST_LABEL="${CTEST_LABEL:-nvme}"
 SKIP_GPU="${SKIP_GPU:-0}"
-ROCXIO_NVME_DEVICE="${ROCXIO_NVME_DEVICE:-/dev/nvme0n1}"
 
 # shellcheck source=vm-guest-test-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/vm-guest-test-common.sh"
+
+if [ -z "${ROCXIO_NVME_DEVICE:-}" ]; then
+    qemu_ctrl="$(nvme_ctrl_matching model "QEMU NVMe" || true)"
+    ROCXIO_NVME_DEVICE="${qemu_ctrl:-/dev/nvme0}n1"
+fi
 
 # --------------------------------------------------------------
 # Verify NVMe block device
@@ -76,14 +81,13 @@ gpu_bringup
 banner "Running nvme-ep LBA tests"
 cd "${BUILD_DIR}"
 
-# ROCXIO_NVME_DEVICE is the block device path (/dev/nvme0n1).
+# ROCXIO_NVME_DEVICE is the block device path, e.g. /dev/nvme0n1.
 # Wrap with a wall-clock timeout: xio-tester can block in KFD/HSA syscalls
 # that ignore SIGTERM; --kill-after=30 sends SIGKILL as a backstop.
 # Max time: 8 tests x 120 s + 30 s kill grace = ~990 s (< 20 min).
 timeout --kill-after=30 1000 \
     sudo env \
     ROCXIO_NVME_DEVICE="${ROCXIO_NVME_DEVICE}" \
-    XIO_FORCE_PCI_MMIO_BRIDGE=1 \
     ROCXIO_ROCJITSU=1 \
     HSA_FORCE_FINE_GRAIN_PCIE=1 \
     ctest --label-regex "${CTEST_LABEL}" \

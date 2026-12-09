@@ -7,8 +7,8 @@
 #
 # Build and test rocm-xio *inside* a provisioned test VM that is
 # attached to a rocjitsu emulated GPU and an SPDK NVMe KV controller,
-# both presented over vfio-user with the pci-mmio-bridge. Run this in
-# the guest, not on the host.
+# both presented over vfio-user (the qemu-tool xio fleet with the
+# peer-MMIO overlay). Run this in the guest, not on the host.
 #
 # Exercises the NVMe Key-Value command set: xio-tester --kv-op
 # store/retrieve in both host-buffer (mode 0) and VRAM/P2PDMA (mode 8).
@@ -17,8 +17,10 @@
 #   SRC_DIR       rocm-xio source tree (default: ~/rocm-xio)
 #   BUILD_DIR     Build directory (default: $SRC_DIR/build)
 #   OFFLOAD_ARCH  GPU arch to compile for (default: gfx1250)
-#   KV_NSID       Integer NSID of the KV namespace (required; set by CI
-#                 action from the SPDK server's nsid map log line)
+#   KV_NSID       Integer NSID of the KV namespace (required; 1 in the
+#                 qemu-tool xio fleet)
+#   KV_SERIAL     Serial of the SPDK KV controller (default: XIO-KV, the
+#                 xio fleet's <serial>)
 #   CTEST_LABEL   ctest label regex (default: kv)
 #   SKIP_GPU      Set to 1 to skip GPU bring-up and GPU tests
 
@@ -34,6 +36,7 @@ SKIP_GPU="${SKIP_GPU:-0}"
 # is no /dev/nvme0n1 for them; xio-tester receives --controller /dev/nvme0
 # --namespace 1 instead.
 KV_NSID="${KV_NSID:?KV_NSID must be set to the integer NSID of the KV namespace (e.g. 1)}"
+KV_SERIAL="${KV_SERIAL:-XIO-KV}"
 
 # shellcheck source=vm-guest-test-common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/vm-guest-test-common.sh"
@@ -44,17 +47,11 @@ KV_NSID="${KV_NSID:?KV_NSID must be set to the integer NSID of the KV namespace 
 banner "Locating NVMe controller for SPDK KV namespace (NSID ${KV_NSID})"
 
 # KV namespaces (CSI=2) are not attached as block devices by the Linux NVMe
-# driver, so there is no /dev/nvme0n<N> for them. Discover the controller by
-# finding the first NVMe controller device node.
-KV_CTRL=""
-for dev in /dev/nvme[0-9]*; do
-    if [[ "$(basename "${dev}")" =~ ^nvme[0-9]+$ ]]; then
-        KV_CTRL="${dev}"
-        break
-    fi
-done
+# driver, so there is no /dev/nvme0n<N> for them. Find the SPDK controller
+# by its serial: the guest also has QEMU's own NVMe drive.
+KV_CTRL="$(nvme_ctrl_matching serial "${KV_SERIAL}" || true)"
 if [ -z "${KV_CTRL}" ] || [ ! -e "${KV_CTRL}" ]; then
-    echo "ERROR: no NVMe controller found in the guest" >&2
+    echo "ERROR: no NVMe controller with serial ${KV_SERIAL} in the guest" >&2
     lspci -nn || true
     ls /dev/nvme* 2>/dev/null || echo "no nvme devices"
     exit 1
@@ -93,8 +90,8 @@ cd "${BUILD_DIR}"
 # KV namespaces are not block devices; run-nvme-kv-test.sh uses these two
 # vars to construct --controller / --namespace for xio-tester directly.
 #
-# XIO_FORCE_PCI_MMIO_BRIDGE is required: GPU doorbells are replayed through
-# the pci-mmio-bridge because direct BAR0 mmap does not work for vfio-user.
+# GPU doorbells go straight to the controller's BAR0: QEMU's x-peer-mmio
+# announces it to the rocjitsu vfio-user server, so no pci-mmio-bridge.
 # Wrap with a wall-clock timeout: xio-tester can block in KFD/HSA syscalls
 # that ignore SIGTERM; --kill-after=30 sends SIGKILL as a backstop.
 # Max time: 8 tests x 120 s + 30 s kill grace = ~990 s (< 20 min).
@@ -102,7 +99,6 @@ timeout --kill-after=30 1000 \
     sudo env \
     ROCXIO_NVME_KV_CTRL="${KV_CTRL}" \
     ROCXIO_NVME_KV_NSID="${KV_NSID}" \
-    XIO_FORCE_PCI_MMIO_BRIDGE=1 \
     ROCXIO_ROCJITSU=1 \
     HSA_FORCE_FINE_GRAIN_PCIE=1 \
     ctest --label-regex "${CTEST_LABEL}" \
