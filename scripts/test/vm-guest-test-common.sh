@@ -174,7 +174,14 @@ load_kernel_module() {
     sudo "${SRC_DIR}/udev/setup-udev-rules.sh" --install
 
     banner "Building and loading the rocm-xio kernel module"
-    make -C "${SRC_DIR}/kernel/rocm-xio"
+    # A BTF-enabled guest kernel runs pahole on every module it builds; the
+    # qemu-tool guest image does not ship it, so leave BTF out instead.
+    local btf=()
+    if ! command -v pahole > /dev/null; then
+        echo "pahole not found; building rocm-xio.ko without BTF"
+        btf=(CONFIG_DEBUG_INFO_BTF_MODULES=)
+    fi
+    make -C "${SRC_DIR}/kernel/rocm-xio" "${btf[@]}"
     sudo rmmod rocm_xio 2>/dev/null || true
     sudo insmod "${SRC_DIR}/kernel/rocm-xio/rocm-xio.ko"
     grep -q '^rocm_xio ' /proc/modules || {
