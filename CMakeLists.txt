@@ -311,6 +311,8 @@ if(NOT GDA_IONIC)
   list(FILTER ENDPOINT_SOURCES EXCLUDE REGEX
     "${ENDPOINTS_DIR}/rdma-ep/cpu-loopback\\.hip")
 endif()
+list(FILTER ENDPOINT_SOURCES EXCLUDE REGEX
+  "${ENDPOINTS_DIR}/rdma-ep/mlx5/mlx5-devx\\.cpp")
 list(APPEND LIB_SOURCES ${ENDPOINT_SOURCES})
 
 # Add new GDA shared infrastructure (C++ sources, not HIP)
@@ -348,9 +350,11 @@ endif()
 if(GDA_MLX5)
   list(APPEND LIB_SOURCES
     ${ENDPOINTS_DIR}/rdma-ep/mlx5/mlx5-backend.cpp
+    ${ENDPOINTS_DIR}/rdma-ep/mlx5/mlx5-devx.cpp
   )
   set_source_files_properties(
     ${ENDPOINTS_DIR}/rdma-ep/mlx5/mlx5-backend.cpp
+    ${ENDPOINTS_DIR}/rdma-ep/mlx5/mlx5-devx.cpp
     PROPERTIES LANGUAGE HIP
   )
 endif()
